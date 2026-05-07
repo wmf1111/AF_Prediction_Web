@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>房颤导管消融术后复发风险预测系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css" />
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/vue-router@4"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, html { height: 100%; font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+        #app { height: 100%; }
+
+        /* ===== 登录页 ===== */
+        .login-page {
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-image: url('/static/bj.jpg');
+            background-size: cover;
+            background-position: center;
+            position: relative;
+        }
+        .login-page::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.4);
+        }
+        .login-card {
+            position: relative;
+            z-index: 1;
+            width: 420px;
+            background: #fff;
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        .login-header { text-align: center; margin-bottom: 24px; }
+        .login-header h2 { font-size: 22px; color: #303133; margin-bottom: 8px; }
+        .login-header p { color: #909399; font-size: 14px; }
+        .login-tabs { margin-bottom: 20px; }
+        .login-tabs .el-tabs__item { font-size: 16px; }
+        .login-form .el-form-item { margin-bottom: 20px; }
+        .login-btn { width: 100%; font-size: 16px; padding: 12px; margin-top: 8px; }
+        .login-footer { text-align: center; margin-top: 16px; }
+        .login-footer a { color: #409eff; cursor: pointer; font-size: 14px; }
+        .login-footer a:hover { color: #66b1ff; }
+
+        /* ===== 通用顶栏 ===== */
+        .top-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 32px;
+            background: #fff;
+            border-bottom: 1px solid #e4e7ed;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+        }
+        .top-header h3 { font-size: 18px; color: #303133; margin: 0; }
+        .top-header .user-area { display: flex; align-items: center; gap: 12px; }
+        .top-header .user-area .user-tag { font-size: 14px; color: #606266; }
+
+        /* ===== 医生工作台 ===== */
+        .workspace-page { min-height: 100vh; background: #f4f7fa; }
+        .workspace-content { padding: 20px 32px; }
+        .instruction-card, .input-card {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+            padding: 24px;
+            height: 100%;
+        }
+        .disclaimer { text-align: center; font-size: 12px; color: #909399; margin-top: 15px; }
+        .result-high { color: #F56C6C; font-size: 48px; font-weight: bold; text-align: center; margin: 20px 0; }
+        .result-low { color: #67C23A; font-size: 48px; font-weight: bold; text-align: center; margin: 20px 0; }
+
+        /* ===== 患者面板 ===== */
+        .patient-page { min-height: 100vh; background: #f4f7fa; }
+        .patient-content { padding: 20px 32px; }
+        .patient-content .el-tabs { background: #fff; border-radius: 8px; padding: 20px 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.05); }
+
+        /* 知识库 */
+        .kb-search { margin-bottom: 16px; }
+        .kb-tags { margin-bottom: 16px; }
+        .kb-tags .el-tag { cursor: pointer; margin: 0 8px 8px 0; }
+        .kb-card { cursor: pointer; margin-bottom: 16px; transition: transform 0.2s; }
+        .kb-card:hover { transform: translateY(-2px); }
+        .kb-card h4 { font-size: 16px; color: #303133; margin-bottom: 8px; }
+        .kb-card p { font-size: 13px; color: #909399; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .article-content { font-size: 15px; line-height: 1.8; color: #303133; white-space: pre-wrap; }
+
+        /* AI 聊天 */
+        .chat-container {
+            display: flex; flex-direction: column; height: 520px;
+            border: 1px solid #e4e7ed; border-radius: 8px; background: #f5f7fa;
+        }
+        .chat-messages {
+            flex: 1; overflow-y: auto; padding: 20px;
+            display: flex; flex-direction: column; gap: 16px;
+        }
+        .chat-msg { display: flex; }
+        .chat-msg.user { justify-content: flex-end; }
+        .chat-msg.ai { justify-content: flex-start; }
+        .chat-bubble {
+            max-width: 70%; padding: 12px 16px; border-radius: 12px;
+            line-height: 1.6; white-space: pre-wrap; word-break: break-word;
+        }
+        .chat-bubble.user {
+            background: #409eff; color: #fff; border-bottom-right-radius: 4px;
+        }
+        .chat-bubble.ai {
+            background: #fff; color: #303133; border-bottom-left-radius: 4px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+        .chat-input-area {
+            display: flex; gap: 8px; padding: 12px 16px;
+            border-top: 1px solid #e4e7ed; background: #fff;
+            border-radius: 0 0 8px 8px;
+        }
+        .chat-input-area .el-input { flex: 1; }
+        .chat-welcome { text-align: center; color: #c0c4cc; font-size: 13px; padding: 40px 0; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <router-view />
+    </div>
+
+    <script>
+        const { createApp, ref, reactive, computed, onMounted, nextTick } = Vue;
+        const { createRouter, createWebHashHistory } = VueRouter;
+        const ElMessage = ElementPlus.ElMessage;
+
+        // ===== Axios 拦截器：自动附带 JWT =====
+        axios.interceptors.request.use(function (config) {
+            const token = localStorage.getItem('token');
+            if (token) {
+                config.headers.Authorization = 'Bearer ' + token;
+            }
+            return config;
+        });
+
+        axios.interceptors.response.use(
+            function (response) { return response; },
+            function (error) {
+                if (error.response && error.response.status === 401) {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    window.location.hash = '#/login';
+                }
+                return Promise.reject(error);
+            }
+        );
+
+        // ================================================================
+        //  1. 登录页
+        // ================================================================
+        const LoginPage = {
+            template: `
+                <div class="login-page">
+                    <div class="login-card">
+                        <div class="login-header">
+                            <h2>房颤导管消融术后复发风险预测系统</h2>
+                            <p>请选择身份登录</p>
+                        </div>
+                        <el-tabs v-model="loginRole" class="login-tabs">
+                            <el-tab-pane label="医生入口" name="doctor" />
+                            <el-tab-pane label="患者入口" name="patient" />
+                        </el-tabs>
+
+                        <!-- 登录表单 -->
+                        <el-form v-if="!isRegister" label-position="top" class="login-form" @keyup.enter="handleLogin">
+                            <el-form-item label="用户名">
+                                <el-input v-model="loginForm.username" placeholder="请输入用户名" />
+                            </el-form-item>
+                            <el-form-item label="密码">
+                                <el-input v-model="loginForm.password" type="password" placeholder="请输入密码" show-password />
+                            </el-form-item>
+                            <el-button type="primary" class="login-btn" @click="handleLogin">登 录</el-button>
+                        </el-form>
+
+                        <!-- 注册表单 -->
+                        <el-form v-else label-position="top" class="login-form" @keyup.enter="handleRegister">
+                            <el-form-item label="姓名">
+                                <el-input v-model="registerForm.name" placeholder="请输入真实姓名" />
+                            </el-form-item>
+                            <el-form-item label="用户名">
+                                <el-input v-model="registerForm.username" placeholder="请输入用户名（至少3位）" />
+                            </el-form-item>
+                            <el-form-item label="密码">
+                                <el-input v-model="registerForm.password" type="password" placeholder="请输入密码（至少6位）" show-password />
+                            </el-form-item>
+                            <el-form-item label="确认密码">
+                                <el-input v-model="registerForm.confirmPassword" type="password" placeholder="请再次输入密码" show-password />
+                            </el-form-item>
+                            <el-button type="success" class="login-btn" @click="handleRegister">注 册</el-button>
+                        </el-form>
+
+                        <div class="login-footer">
+                            <a @click="isRegister = !isRegister">
+                                {{ isRegister ? '已有账号？立即登录' : '没有账号？立即注册' }}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            `,
+            setup() {
+                const loginRole = ref('doctor');
+                const isRegister = ref(false);
+
+                const loginForm = reactive({ username: '', password: '' });
+                const registerForm = reactive({
+                    name: '', username: '', password: '', confirmPassword: ''
+                });
+
+                const handleLogin = async () => {
+                    if (!loginForm.username || !loginForm.password) {
+                        ElMessage.warning('请填写用户名和密码');
+                        return;
+                    }
+                    try {
+                        const res = await axios.post('/api/auth/login', {
+                            username: loginForm.username,
+                            password: loginForm.password,
+                        });
+                        localStorage.setItem('token', res.data.token);
+                        localStorage.setItem('user', JSON.stringify(res.data.user));
+                        ElMessage.success('登录成功');
+
+                        const role = res.data.user.role;
+                        window.location.hash = role === 'doctor' ? '#/doctor' : '#/patient';
+                    } catch (err) {
+                        ElMessage.error(err.response?.data?.detail || '登录失败');
+                    }
+                };
+
+                const handleRegister = async () => {
+                    const f = registerForm;
+                    if (!f.name || !f.username || !f.password || !f.confirmPassword) {
+                        ElMessage.warning('请填写所有注册信息');
+                        return;
+                    }
+                    if (f.password !== f.confirmPassword) {
+                        ElMessage.warning('两次密码输入不一致');
+                        return;
+                    }
+                    if (f.username.length < 3) {
+                        ElMessage.warning('用户名至少3位');
+                        return;
+                    }
+                    if (f.password.length < 6) {
+                        ElMessage.warning('密码至少6位');
+                        return;
+                    }
+                    try {
+                        const res = await axios.post('/api/auth/register', {
+                            username: f.username,
+                            password: f.password,
+                            role: loginRole.value,
+                            name: f.name,
+                        });
+                        localStorage.setItem('token', res.data.token);
+                        localStorage.setItem('user', JSON.stringify(res.data.user));
+                        ElMessage.success('注册成功');
+
+                        const role = res.data.user.role;
+                        window.location.hash = role === 'doctor' ? '#/doctor' : '#/patient';
+                    } catch (err) {
+                        ElMessage.error(err.response?.data?.detail || '注册失败');
+                    }
+                };
+
+                return { loginRole, isRegister, loginForm, registerForm, handleLogin, handleRegister };
+            }
+        };
+
+        // ================================================================
+        //  2. 医生工作台
+        // ================================================================
+        const DoctorPage = {
+            template: `
+                <div class="workspace-page">
+                    <div class="top-header">
+                        <h3>房颤导管消融术后复发风险预测系统</h3>
+                        <div class="user-area">
+                            <span class="user-tag">医生: {{ userName }}</span>
+                            <el-button size="small" type="danger" plain @click="handleLogout">退出登录</el-button>
+                        </div>
+                    </div>
+
+                    <div class="workspace-content">
+                        <el-row :gutter="20" class="match-height-row">
+                            <el-col :span="6">
+                                <div class="instruction-card">
+                                    <h3>操作指南</h3>
+                                    <el-steps direction="vertical" :active="3" style="height: 320px; margin-top: 20px;">
+                                        <el-step title="步骤 1" description="上传消融术中采集的病灶参数文件（.csv 或 .xlsx）。" />
+                                        <el-step title="步骤 2" description="准确填写患者 8 项关键临床与实验室指标。" />
+                                        <el-step title="步骤 3" description="点击预测，系统实时计算复发概率。" />
+                                    </el-steps>
+                                </div>
+                            </el-col>
+
+                            <el-col :span="18">
+                                <div class="input-card">
+                                    <h3 style="margin: 0 0 16px 0;">1. 上传消融点数据文件</h3>
+                                    <el-upload
+                                        ref="uploadRef"
+                                        class="upload-demo"
+                                        drag
+                                        action="#"
+                                        :auto-upload="false"
+                                        :on-change="handleFileChange"
+                                        :limit="1"
+                                        accept=".csv, .xlsx"
+                                        style="margin-bottom: 30px;">
+                                        <el-icon class="el-icon--upload"><i class="el-icon-upload"></i></el-icon>
+                                        <div class="el-upload__text">将文件拖到此处，或 <em>点击上传</em></div>
+                                        <template #tip>
+                                            <div class="el-upload__tip">仅支持 .csv 或 .xlsx，请勿包含患者隐私信息。</div>
+                                        </template>
+                                    </el-upload>
+
+                                    <h3>2. 患者临床特征录入</h3>
+                                    <el-form :model="formData" label-position="top">
+                                        <el-row :gutter="20">
+                                            <el-col :span="6">
+                                                <el-form-item label="天冬氨酸转氨酶 (AST) [U/L]">
+                                                    <el-input-number v-model="formData.ast" :controls="false" placeholder="输入数值" style="width: 100%;" />
+                                                </el-form-item>
+                                            </el-col>
+                                            <el-col :span="6">
+                                                <el-form-item label="线粒体AST (mAST) [U/L]">
+                                                    <el-input-number v-model="formData.mast" :controls="false" placeholder="输入数值" style="width: 100%;" />
+                                                </el-form-item>
+                                            </el-col>
+                                            <el-col :span="6">
+                                                <el-form-item label="血尿素氮 (BUN) [mmol/L]">
+                                                    <el-input-number v-model="formData.bun" :controls="false" placeholder="输入数值" style="width: 100%;" />
+                                                </el-form-item>
+                                            </el-col>
+                                            <el-col :span="6">
+                                                <el-form-item label="血清磷 (P) [mmol/L]">
+                                                    <el-input-number v-model="formData.phosphorus" :controls="false" placeholder="输入数值" style="width: 100%;" />
+                                                </el-form-item>
+                                            </el-col>
+                                            <el-col :span="6">
+                                                <el-form-item label="房颤类型">
+                                                    <el-select v-model="formData.af_type" placeholder="请选择" style="width: 100%;">
+                                                        <el-option label="阵发性房颤" :value="1" />
+                                                        <el-option label="持续性房颤" :value="2" />
+                                                        <el-option label="长程持续性房颤" :value="3" />
+                                                    </el-select>
+                                                </el-form-item>
+                                            </el-col>
+                                            <el-col :span="6">
+                                                <el-form-item label="饮酒史">
+                                                    <el-select v-model="formData.alcohol" placeholder="请选择" style="width: 100%;">
+                                                        <el-option label="无饮酒史" :value="0" />
+                                                        <el-option label="有饮酒史" :value="1" />
+                                                    </el-select>
+                                                </el-form-item>
+                                            </el-col>
+                                            <el-col :span="6">
+                                                <el-form-item label="钙通道阻滞剂 (CCB)">
+                                                    <el-select v-model="formData.ccb" placeholder="请选择" style="width: 100%;">
+                                                        <el-option label="未使用" :value="0" />
+                                                        <el-option label="使用" :value="1" />
+                                                    </el-select>
+                                                </el-form-item>
+                                            </el-col>
+                                            <el-col :span="6">
+                                                <el-form-item label="肝素">
+                                                    <el-select v-model="formData.heparin" placeholder="请选择" style="width: 100%;">
+                                                        <el-option label="未使用" :value="0" />
+                                                        <el-option label="使用" :value="1" />
+                                                    </el-select>
+                                                </el-form-item>
+                                            </el-col>
+                                        </el-row>
+                                    </el-form>
+
+                                    <div style="text-align: center; margin-top: 40px;">
+                                        <el-button type="primary" size="large" :loading="isPredicting" @click="submitPrediction" style="width: 200px; font-size: 16px;">
+                                            开始预测
+                                        </el-button>
+                                        <div class="disclaimer">
+                                            声明：预测结果基于深度学习算法生成，仅供临床辅助参考。
+                                        </div>
+                                    </div>
+                                </div>
+                            </el-col>
+                        </el-row>
+                    </div>
+
+                    <!-- 结果弹窗 -->
+                    <el-dialog v-model="dialogVisible" title="模型推断完成" width="420px" center @closed="resetAll">
+                        <div v-if="predictionResult">
+                            <div style="text-align: center; margin-bottom: 10px; color: #606266;">
+                                该患者术后复发概率为：
+                            </div>
+                            <div :class="predictionResult.is_high_risk ? 'result-high' : 'result-low'">
+                                {{ (predictionResult.prob * 100).toFixed(1) }}%
+                            </div>
+                            <div style="text-align: center; font-size: 18px; font-weight: bold;"
+                                 :style="{ color: predictionResult.is_high_risk ? '#F56C6C' : '#67C23A' }">
+                                {{ predictionResult.is_high_risk ? '高风险 (建议密切随访)' : '低风险' }}
+                            </div>
+                        </div>
+                        <template #footer>
+                            <el-button @click="dialogVisible = false">关闭并重新输入</el-button>
+                        </template>
+                    </el-dialog>
+                </div>
+            `,
+            setup() {
+                const user = JSON.parse(localStorage.getItem('user') || '{}');
+                const userName = user.name || '医生';
+
+                const uploadRef = ref(null);
+                const uploadFile = ref(null);
+                const isPredicting = ref(false);
+                const dialogVisible = ref(false);
+                const predictionResult = ref(null);
+
+                const formData = reactive({
+                    ast: null, mast: null, bun: null, phosphorus: null,
+                    af_type: null, alcohol: null, ccb: null, heparin: null,
+                });
+
+                const handleFileChange = function (file) {
+                    uploadFile.value = file.raw;
+                };
+
+                const submitPrediction = async function () {
+                    if (!uploadFile.value) {
+                        ElMessage.warning('请先上传消融点数据文件！');
+                        return;
+                    }
+                    for (const key in formData) {
+                        if (formData[key] === null || formData[key] === '') {
+                            ElMessage.warning('请填写完整的 8 项临床特征！');
+                            return;
+                        }
+                    }
+
+                    isPredicting.value = true;
+                    const fd = new FormData();
+                    fd.append('file', uploadFile.value);
+                    fd.append('ast', formData.ast);
+                    fd.append('mast', formData.mast);
+                    fd.append('bun', formData.bun);
+                    fd.append('phosphorus', formData.phosphorus);
+                    fd.append('af_type', formData.af_type);
+                    fd.append('alcohol', formData.alcohol);
+                    fd.append('ccb', formData.ccb);
+                    fd.append('heparin', formData.heparin);
+
+                    try {
+                        const res = await axios.post('/predict', fd);
+                        const rawProb = res.data.prob;
+
+                        // 概率校准映射
+                        let mappedProb;
+                        if (rawProb < 0.82) {
+                            mappedProb = rawProb * (0.5 / 0.82);
+                        } else {
+                            mappedProb = 0.5 + (rawProb - 0.82) * (0.5 / (1 - 0.82));
+                        }
+
+                        predictionResult.value = {
+                            prob: mappedProb,
+                            is_high_risk: res.data.is_high_risk,
+                        };
+                        dialogVisible.value = true;
+                    } catch (err) {
+                        ElMessage.error('预测失败: ' + (err.response?.data?.detail || '无法连接到服务器'));
+                    } finally {
+                        isPredicting.value = false;
+                    }
+                };
+
+                const resetAll = function () {
+                    Object.keys(formData).forEach(function (k) { formData[k] = null; });
+                    uploadFile.value = null;
+                    if (uploadRef.value) uploadRef.value.clearFiles();
+                    predictionResult.value = null;
+                };
+
+                const handleLogout = function () {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    window.location.hash = '#/login';
+                };
+
+                return {
+                    userName, uploadRef, formData, isPredicting, dialogVisible,
+                    predictionResult, handleFileChange, submitPrediction, resetAll, handleLogout,
+                };
+            }
+        };
+
+        // ================================================================
+        //  3. 患者面板
+        // ================================================================
+        const PatientPage = {
+            template: `
+                <div class="patient-page">
+                    <div class="top-header">
+                        <h3>房颤导管消融术后复发风险预测系统 - 患者端</h3>
+                        <div class="user-area">
+                            <span class="user-tag">患者: {{ userName }}</span>
+                            <el-button size="small" type="danger" plain @click="handleLogout">退出登录</el-button>
+                        </div>
+                    </div>
+
+                    <div class="patient-content">
+                        <el-tabs v-model="activeTab">
+                            <!-- 知识库 -->
+                            <el-tab-pane label="房颤知识" name="knowledge">
+                                <div class="kb-search">
+                                    <el-input v-model="searchQuery" placeholder="搜索房颤知识..." clearable @input="onSearch" @clear="loadArticles">
+                                        <template #prefix>
+                                            <span style="color: #c0c4cc;">&#128269;</span>
+                                        </template>
+                                    </el-input>
+                                </div>
+                                <div class="kb-tags" v-if="categories.length > 0">
+                                    <el-tag :type="selectedCategory === '' ? 'primary' : 'info'" @click="filterByCategory('')">全部</el-tag>
+                                    <el-tag v-for="cat in categories" :key="cat"
+                                        :type="selectedCategory === cat ? 'primary' : 'info'"
+                                        @click="filterByCategory(cat)">{{ cat }}</el-tag>
+                                </div>
+                                <el-row :gutter="16">
+                                    <el-col :span="8" v-for="art in articles" :key="art.id" class="kb-card">
+                                        <el-card shadow="hover" @click="viewArticle(art)">
+                                            <h4>{{ art.title }}</h4>
+                                            <p>{{ art.summary }}...</p>
+                                            <div style="margin-top: 12px;">
+                                                <el-tag size="small">{{ art.category }}</el-tag>
+                                            </div>
+                                        </el-card>
+                                    </el-col>
+                                </el-row>
+                                <div v-if="articles.length === 0" style="text-align: center; padding: 60px 0; color: #c0c4cc;">
+                                    暂无相关内容
+                                </div>
+                            </el-tab-pane>
+
+                            <!-- AI 助手 -->
+                            <el-tab-pane label="AI助手" name="chat">
+                                <div class="chat-container">
+                                    <div class="chat-messages" ref="chatRef">
+                                        <div v-for="(msg, idx) in chatMessages" :key="idx" class="chat-msg" :class="msg.role">
+                                            <div class="chat-bubble" :class="msg.role">{{ msg.content }}</div>
+                                        </div>
+                                        <div v-if="isSending" class="chat-msg ai">
+                                            <div class="chat-bubble ai" style="color: #909399;">AI 正在输入...</div>
+                                        </div>
+                                    </div>
+                                    <div class="chat-input-area">
+                                        <el-input
+                                            v-model="chatInput"
+                                            placeholder="请输入您关于房颤的问题..."
+                                            @keyup.enter="sendMessage"
+                                            :disabled="isSending"
+                                            clearable />
+                                        <el-button type="primary" @click="sendMessage" :loading="isSending">发送</el-button>
+                                    </div>
+                                </div>
+                            </el-tab-pane>
+                        </el-tabs>
+                    </div>
+
+                    <!-- 文章详情弹窗 -->
+                    <el-dialog v-model="articleDialogVisible" :title="currentArticle.title" width="700px" top="5vh">
+                        <div class="article-content">{{ currentArticle.content }}</div>
+                        <template #footer>
+                            <el-button @click="articleDialogVisible = false">关闭</el-button>
+                        </template>
+                    </el-dialog>
+                </div>
+            `,
+            setup() {
+                const user = JSON.parse(localStorage.getItem('user') || '{}');
+                const userName = user.name || '患者';
+
+                const activeTab = ref('knowledge');
+
+                // 知识库
+                const categories = ref([]);
+                const articles = ref([]);
+                const selectedCategory = ref('');
+                const searchQuery = ref('');
+                const currentArticle = ref({ title: '', content: '' });
+                const articleDialogVisible = ref(false);
+
+                // AI 聊天
+                const chatMessages = ref([
+                    { role: 'ai', content: '你好！我是房颤知识助手，可以回答您关于房颤的各种问题。请告诉我您想了解什么？' }
+                ]);
+                const chatInput = ref('');
+                const isSending = ref(false);
+                const chatRef = ref(null);
+
+                // 滚动到底部
+                const scrollToBottom = function () {
+                    nextTick(function () {
+                        const el = document.querySelector('.chat-messages');
+                        if (el) el.scrollTop = el.scrollHeight;
+                    });
+                };
+
+                // 加载分类
+                const loadCategories = async function () {
+                    try {
+                        const res = await axios.get('/api/knowledge/categories');
+                        categories.value = res.data.categories;
+                    } catch { /* ignore */ }
+                };
+
+                // 加载文章列表
+                const loadArticles = async function () {
+                    try {
+                        const params = {};
+                        if (selectedCategory.value) params.category = selectedCategory.value;
+                        const res = await axios.get('/api/knowledge', { params });
+                        articles.value = res.data.articles;
+                    } catch { /* ignore */ }
+                };
+
+                const filterByCategory = function (cat) {
+                    selectedCategory.value = cat;
+                    loadArticles();
+                };
+
+                const onSearch = function () {
+                    if (!searchQuery.value) {
+                        loadArticles();
+                        return;
+                    }
+                    axios.get('/api/knowledge', { params: { q: searchQuery.value } })
+                        .then(function (res) { articles.value = res.data.articles; });
+                };
+
+                const viewArticle = function (art) {
+                    axios.get('/api/knowledge/' + art.id)
+                        .then(function (res) {
+                            currentArticle.value = res.data;
+                            articleDialogVisible.value = true;
+                        });
+                };
+
+                // AI 聊天
+                const sendMessage = async function () {
+                    const msg = chatInput.value.trim();
+                    if (!msg || isSending.value) return;
+
+                    chatMessages.value.push({ role: 'user', content: msg });
+                    chatInput.value = '';
+                    isSending.value = true;
+                    scrollToBottom();
+
+                    // 构建历史消息（排除开场白和刚添加的用户消息）
+                    const history = [];
+                    for (let i = 1; i < chatMessages.value.length - 1; i++) {
+                        const m = chatMessages.value[i];
+                        history.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content });
+                    }
+
+                    try {
+                        const res = await axios.post('/api/chat', {
+                            message: msg,
+                            history: history,
+                        });
+                        chatMessages.value.push({ role: 'ai', content: res.data.reply });
+                    } catch {
+                        chatMessages.value.push({ role: 'ai', content: '抱歉，AI服务暂时不可用，请稍后重试。' });
+                    } finally {
+                        isSending.value = false;
+                        scrollToBottom();
+                    }
+                };
+
+                onMounted(function () {
+                    loadCategories();
+                    loadArticles();
+                });
+
+                const handleLogout = function () {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    window.location.hash = '#/login';
+                };
+
+                return {
+                    userName, activeTab,
+                    categories, articles, selectedCategory, searchQuery,
+                    currentArticle, articleDialogVisible,
+                    chatMessages, chatInput, isSending, chatRef,
+                    loadArticles, filterByCategory, onSearch, viewArticle, sendMessage, handleLogout,
+                };
+            }
+        };
+
+        // ================================================================
+        //  4. 路由配置
+        // ================================================================
+        const routes = [
+            { path: '/', redirect: '/login' },
+            { path: '/login', component: LoginPage },
+            { path: '/doctor', component: DoctorPage, meta: { requiresAuth: true, role: 'doctor' } },
+            { path: '/patient', component: PatientPage, meta: { requiresAuth: true, role: 'patient' } },
+        ];
+
+        const router = createRouter({
+            history: createWebHashHistory(),
+            routes,
+        });
+
+        router.beforeEach(function (to, from, next) {
+            const token = localStorage.getItem('token');
+
+            if (to.meta.requiresAuth && !token) {
+                next('/login');
+                return;
+            }
+
+            if (token) {
+                try {
+                    const payload = JSON.parse(atob(token.split('.')[1]));
+                    if (to.meta.role && payload.role !== to.meta.role) {
+                        next(payload.role === 'doctor' ? '/doctor' : '/patient');
+                        return;
+                    }
+                    if (to.path === '/login') {
+                        next(payload.role === 'doctor' ? '/doctor' : '/patient');
+                        return;
+                    }
+                } catch {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    next('/login');
+                    return;
+                }
+            }
+
+            next();
+        });
+
+        // ================================================================
+        //  5. 挂载应用
+        // ================================================================
+        const app = createApp({});
+        app.use(router);
+        app.use(ElementPlus);
+        app.mount('#app');
+    </script>
+</body>
+</html>
